@@ -67,7 +67,7 @@ jobs:
           grep -q "Verified using v3 scheme.*: true" /tmp/apksigner.txt
           echo "== aapt2 badging =="
           "$BT/aapt2" dump badging "$APK" | tee /tmp/badging.txt | grep -E "^(package|sdkVersion|targetSdkVersion|application:|launchable-activity)"
-          grep -q "package: name='com.ahmed.georemind' versionCode='1' versionName='1.0.0'" /tmp/badging.txt
+          grep -q "package: name='com.ahmed.georemind' versionCode='2' versionName='1.0.1'" /tmp/badging.txt
           grep -q "sdkVersion:'24'" /tmp/badging.txt
           grep -q "targetSdkVersion:'34'" /tmp/badging.txt
           grep -q "launchable-activity: name='com.ahmed.georemind.MainActivity'" /tmp/badging.txt
