@@ -1,5 +1,6 @@
 package com.ahmed.georemind
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -36,6 +37,11 @@ private sealed interface Screen {
 }
 
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleManager.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -43,7 +49,12 @@ class MainActivity : ComponentActivity() {
         val openPlaceId = intent?.getLongExtra(Notifier.EXTRA_PLACE_ID, -1L) ?: -1L
         setContent {
             GeoRemindTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                val direction = if (LocaleManager.currentLanguage(this) == "ar") {
+                    LayoutDirection.Rtl
+                } else {
+                    LayoutDirection.Ltr
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     Scaffold(containerColor = WarmBg) { padding ->
                         AppRoot(
                             initialPlaceId = openPlaceId.takeIf { it >= 0 },

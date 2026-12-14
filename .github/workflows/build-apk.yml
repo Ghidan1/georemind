@@ -30,6 +30,22 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Check string parity (values vs values-ar)
+        run: |
+          python3 - <<'EOF'
+          import sys, xml.etree.ElementTree as ET
+          def keys(path):
+              return {e.get('name') for e in ET.parse(path).getroot()}
+          en = keys('app/src/main/res/values/strings.xml')
+          ar = keys('app/src/main/res/values-ar/strings.xml')
+          print(f'EN {len(en)} keys, AR {len(ar)} keys')
+          if en != ar:
+              print('Only in EN:', sorted(en - ar))
+              print('Only in AR:', sorted(ar - en))
+              sys.exit(1)
+          print('String parity OK')
+          EOF
+
       - name: Run unit tests
         run: gradle testDebugUnitTest --stacktrace
 
@@ -67,7 +83,7 @@ jobs:
           grep -q "Verified using v3 scheme.*: true" /tmp/apksigner.txt
           echo "== aapt2 badging =="
           "$BT/aapt2" dump badging "$APK" | tee /tmp/badging.txt | grep -E "^(package|sdkVersion|targetSdkVersion|application:|launchable-activity)"
-          grep -q "package: name='com.ahmed.georemind' versionCode='2' versionName='1.0.1'" /tmp/badging.txt
+          grep -q "package: name='com.ahmed.georemind' versionCode='3' versionName='1.1.0'" /tmp/badging.txt
           grep -q "sdkVersion:'24'" /tmp/badging.txt
           grep -q "targetSdkVersion:'34'" /tmp/badging.txt
           grep -q "launchable-activity: name='com.ahmed.georemind.MainActivity'" /tmp/badging.txt
@@ -82,16 +98,16 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      - name: Publish release v1.0.1
+      - name: Publish release v1.1.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.1
-          name: فكرني هنا v1.0.1 — تذكير حسب المكان
+          tag_name: v1.1.0
+          name: فكرني هنا v1.1.0 — نطاق مخصص وإنجليزي
           body: |
-            فكرني هنا v1.0.1 — أول نسخة:
+            فكرني هنا v1.1.0:
 
-            - ثبّت مكان على الخريطة (سوبر ماركت، صيدلية، البيت) واكتب اللي عاوز تفتكره، والموبايل ينبهك لما توصل أو لما تغادر.
-            - المكان الواحد بيتلزق عليه حاجات كتير، ونطاقات جاهزة 150 / 250 / 500 متر.
+            - نطاق التنبيه بقى مخصص: سلايدر من 50 متر لحد 2 كم والدايرة بتتحرك على الخريطة وانت بتزحلق، مع الاختيارات الجاهزة 150 / 250 / 500 زي ما هي.
+            - التطبيق بقى عربي وإنجليزي بالكامل، ومفتاح تبديل اللغة في الشاشة الرئيسية.
             - إشعار تفاعلي: تم / بعد ساعة / المرة الجاية، مع فترة تهدئة عشان مايزعجكش كل شوية.
             - محلي 100%، عربي RTL، من غير حساب. الخريطة OpenStreetMap وأول تحميل ليها محتاج إنترنت.
             - مهم: افتح شاشة «تظبيط الصلاحيات» من الشريط اللي فوق وكمل الأربع خطوات، خصوصًا الموقع طوال الوقت والتشغيل التلقائي على أوبو.

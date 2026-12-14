@@ -43,6 +43,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -65,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -73,6 +76,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.ahmed.georemind.GeoViewModel
+import com.ahmed.georemind.LocaleManager
+import com.ahmed.georemind.R
 import com.ahmed.georemind.data.Place
 import com.ahmed.georemind.data.PlaceIcon
 import com.ahmed.georemind.data.PlaceWithCounts
@@ -98,18 +103,45 @@ fun placeIcon(icon: PlaceIcon): ImageVector = when (icon) {
     PlaceIcon.OTHER -> Icons.Filled.Place
 }
 
-fun placeIconLabel(icon: PlaceIcon): String = when (icon) {
-    PlaceIcon.SHOP -> "سوبر ماركت"
-    PlaceIcon.PHARMACY -> "صيدلية"
-    PlaceIcon.HOME -> "البيت"
-    PlaceIcon.WORK -> "الشغل"
-    PlaceIcon.OTHER -> "مكان تاني"
-}
+@Composable
+fun placeIconLabel(icon: PlaceIcon): String = stringResource(
+    when (icon) {
+        PlaceIcon.SHOP -> R.string.icon_shop
+        PlaceIcon.PHARMACY -> R.string.icon_pharmacy
+        PlaceIcon.HOME -> R.string.icon_home
+        PlaceIcon.WORK -> R.string.icon_work
+        PlaceIcon.OTHER -> R.string.icon_other
+    }
+)
 
-fun triggerLabel(trigger: TriggerType): String = when (trigger) {
-    TriggerType.ENTER -> "عند الوصول"
-    TriggerType.EXIT -> "عند المغادرة"
-    TriggerType.BOTH -> "الوصول والمغادرة"
+@Composable
+fun triggerLabel(trigger: TriggerType): String = stringResource(
+    when (trigger) {
+        TriggerType.ENTER -> R.string.trigger_enter
+        TriggerType.EXIT -> R.string.trigger_exit
+        TriggerType.BOTH -> R.string.trigger_both
+    }
+)
+
+/** 250م / 250 m under 1 km, 1.2 كم / 1.2 km above. Western digits always. */
+@Composable
+fun formatRadius(meters: Float): String =
+    if (meters < 1000f) {
+        stringResource(R.string.radius_m, meters.toInt().toString())
+    } else {
+        val km = meters / 1000f
+        val text = if (km == km.toInt().toFloat()) {
+            km.toInt().toString()
+        } else {
+            String.format(java.util.Locale.US, "%.1f", km)
+        }
+        stringResource(R.string.radius_km, text)
+    }
+
+/** Snap slider value: nearest 10 m under 500, nearest 50 m above. */
+fun snapRadius(value: Float): Float {
+    val step = if (value < 500f) 10f else 50f
+    return (Math.round(value / step) * step).coerceIn(50f, 2000f)
 }
 
 @Composable
@@ -137,7 +169,7 @@ private fun TopBar(title: String, onBack: (() -> Unit)? = null) {
     ) {
         if (onBack != null) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
             }
         }
         Text(
@@ -169,7 +201,7 @@ fun HomeScreen(
                 contentColor = Color.White
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null)
-                Text("مكان جديد", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.new_place), style = MaterialTheme.typography.labelLarge)
             }
         }
     ) { padding ->
@@ -180,7 +212,9 @@ fun HomeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
         ) {
-            TopBar("أماكن التذكير")
+            TopBar(stringResource(R.string.home_title))
+            LanguageSwitcher()
+            Spacer(Modifier.height(8.dp))
 
             // Health pill
             val healthy = permissions.allGood
@@ -199,8 +233,9 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.size(10.dp))
                 Text(
-                    if (healthy) "الحماية شغالة • موقع الخلفية مفعّل"
-                    else "التنبيه ممكن يقف! دوس هنا عشان تظبط الصلاحيات",
+                    stringResource(
+                        if (healthy) R.string.health_ok else R.string.health_bad
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (healthy) Teal else HealthAmberInk
@@ -220,11 +255,11 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "لسه مفيش أماكن",
+                        stringResource(R.string.empty_title),
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        "ضيف أول سوبر ماركت أو صيدلية بتروحها دايمًا،\nواكتب اللي عاوز تفتكره لما توصل",
+                        stringResource(R.string.empty_body),
                         style = MaterialTheme.typography.bodyLarge,
                         color = Muted
                     )
@@ -267,9 +302,14 @@ private fun PlaceCard(entry: PlaceWithCounts, onClick: () -> Unit, onToggle: (Bo
         Column(Modifier.weight(1f)) {
             Text(place.name, style = MaterialTheme.typography.titleMedium)
             val subtitle = when {
-                entry.pendingCount == 0 -> "مفيش حاجات في الانتظار"
-                entry.pendingCount == 1 -> entry.firstPendingText ?: "حاجة واحدة في الانتظار"
-                else -> "${entry.pendingCount} حاجات في الانتظار • ${triggerLabel(place.trigger)}"
+                entry.pendingCount == 0 -> stringResource(R.string.pending_none)
+                entry.pendingCount == 1 -> entry.firstPendingText
+                    ?: stringResource(R.string.pending_one_fallback)
+                else -> stringResource(
+                    R.string.pending_many,
+                    entry.pendingCount.toString(),
+                    triggerLabel(place.trigger)
+                )
             }
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Muted)
             Spacer(Modifier.height(6.dp))
@@ -278,7 +318,7 @@ private fun PlaceCard(entry: PlaceWithCounts, onClick: () -> Unit, onToggle: (Bo
                     .padding(horizontal = 12.dp, vertical = 3.dp)
             ) {
                 Text(
-                    "${place.radiusMeters.toInt()}م",
+                    formatRadius(place.radiusMeters),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = HealthAmberInk
@@ -317,10 +357,9 @@ fun SetupScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
         ) {
-            TopBar("تظبيط الصلاحيات", onBack)
+            TopBar(stringResource(R.string.setup_title), onBack)
             Text(
-                "عشان التذكير يوصلك وانت قافل التطبيق، لازم الأربع خطوات دول. " +
-                    "بياناتك بتفضل على موبايلك بس، مفيش حاجة بتطلع بره.",
+                stringResource(R.string.setup_intro),
                 style = MaterialTheme.typography.bodyLarge, color = Muted
             )
             Spacer(Modifier.height(20.dp))
@@ -331,8 +370,7 @@ fun SetupScreen(onBack: () -> Unit) {
                         .background(HealthAmberBg).padding(16.dp)
                 ) {
                     Text(
-                        "انت مدي التطبيق موقع تقريبي بس، وكده التنبيه هيبقى مش دقيق. " +
-                            "اختار «دقيق» في الخطوة الأولى.",
+                        stringResource(R.string.approx_warning),
                         style = MaterialTheme.typography.bodyLarge, color = HealthAmberInk
                     )
                 }
@@ -341,10 +379,10 @@ fun SetupScreen(onBack: () -> Unit) {
 
             SetupStep(
                 number = 1,
-                title = "الموقع الدقيق",
-                body = "اسمح بالموقع واختار «دقيق» مش «تقريبي».",
+                title = stringResource(R.string.step1_title),
+                body = stringResource(R.string.step1_body),
                 done = permissions.fineLocation,
-                buttonText = "اسمح بالموقع",
+                buttonText = stringResource(R.string.step1_button),
                 onClick = {
                     fineLauncher.launch(
                         arrayOf(
@@ -356,19 +394,18 @@ fun SetupScreen(onBack: () -> Unit) {
             )
             SetupStep(
                 number = 2,
-                title = "الموقع طوال الوقت",
-                body = "من إعدادات التطبيق: الصلاحيات ← الموقع ← اختار «السماح طوال الوقت». " +
-                    "من غيرها التنبيه مش هيشتغل والتطبيق مقفول.",
+                title = stringResource(R.string.step2_title),
+                body = stringResource(R.string.step2_body),
                 done = permissions.backgroundLocation,
-                buttonText = "افتح إعدادات التطبيق",
+                buttonText = stringResource(R.string.step2_button),
                 onClick = { openAppSettings(context) }
             )
             SetupStep(
                 number = 3,
-                title = "الإشعارات",
-                body = "اسمح بالإشعارات عشان التذكير يظهرلك لما توصل.",
+                title = stringResource(R.string.step3_title),
+                body = stringResource(R.string.step3_body),
                 done = permissions.notifications,
-                buttonText = "اسمح بالإشعارات",
+                buttonText = stringResource(R.string.step3_button),
                 onClick = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -377,13 +414,10 @@ fun SetupScreen(onBack: () -> Unit) {
             )
             SetupStep(
                 number = 4,
-                title = "منع إيقاف التطبيق (مهم على أوبو)",
-                body = "أوبو بيقفل التطبيقات في الخلفية. اعمل دول:\n" +
-                    "• استثنِ التطبيق من توفير البطارية (الزرار اللي تحت).\n" +
-                    "• من الإعدادات ← التطبيقات ← فكرني هنا ← فعّل «التشغيل التلقائي».\n" +
-                    "• اقفل التطبيق بقفل في شاشة التطبيقات الأخيرة.",
+                title = stringResource(R.string.step4_title),
+                body = stringResource(R.string.step4_body, stringResource(R.string.app_name)),
                 done = permissions.batteryExempt,
-                buttonText = "استثناء من البطارية",
+                buttonText = stringResource(R.string.step4_button),
                 onClick = { requestBatteryExemption(context) }
             )
 
@@ -394,7 +428,7 @@ fun SetupScreen(onBack: () -> Unit) {
                         .background(HealthGreenBg).padding(16.dp)
                 ) {
                     Text(
-                        "تمام، الحماية شغالة. ضيف مكان وجرّب بنفسك.",
+                        stringResource(R.string.setup_done),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold, color = Teal
                     )
@@ -578,26 +612,26 @@ fun EditPlaceScreen(
                                         lat = last.latitude
                                         lng = last.longitude
                                     } else {
-                                        showMessage("مش قادر أحدد موقعك دلوقتي. اتأكد إن الـ GPS شغال وحاول تاني، أو دوس على الخريطة.")
+                                        showMessage(context.getString(R.string.loc_error))
                                     }
                                 }
                                 .addOnFailureListener {
                                     locating = false
-                                    showMessage("مش قادر أحدد موقعك دلوقتي. اتأكد إن الـ GPS شغال وحاول تاني، أو دوس على الخريطة.")
+                                    showMessage(context.getString(R.string.loc_error))
                                 }
                         } catch (_: SecurityException) {
                             locating = false
-                            showMessage("صلاحية الموقع مش مفعّلة. فعّلها من إعدادات التطبيق.")
+                            showMessage(context.getString(R.string.loc_permission_off))
                         }
                     }
                 }
                 .addOnFailureListener {
                     locating = false
-                    showMessage("مش قادر أحدد موقعك دلوقتي. اتأكد إن الـ GPS شغال وحاول تاني، أو دوس على الخريطة.")
+                    showMessage(context.getString(R.string.loc_error))
                 }
         } catch (_: SecurityException) {
             locating = false
-            showMessage("صلاحية الموقع مش مفعّلة. فعّلها من إعدادات التطبيق.")
+            showMessage(context.getString(R.string.loc_permission_off))
         }
     }
 
@@ -609,7 +643,7 @@ fun EditPlaceScreen(
         ) {
             fetchMyLocation()
         } else {
-            showMessage("من غير صلاحية الموقع مش هقدر أجيب موقعك الحالي. دوس على الخريطة لتحديد المكان يدويًا.")
+            showMessage(context.getString(R.string.loc_permission_denied))
         }
     }
 
@@ -654,12 +688,12 @@ fun EditPlaceScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
         ) {
-            TopBar(if (existing == null) "مكان جديد" else "تعديل المكان", onBack)
+            TopBar(stringResource(if (existing == null) R.string.new_place else R.string.edit_place), onBack)
 
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("اسم المكان، مثال: سوبر ماركت البيت") },
+                label = { Text(stringResource(R.string.place_name_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -691,8 +725,7 @@ fun EditPlaceScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "دوس على الخريطة أو اسحب الدبوس عشان تحدد المكان. " +
-                    "أول مرة الخريطة محتاجة إنترنت عشان تحمل، وبعد كده بتتخزن.",
+                stringResource(R.string.map_hint),
                 style = MaterialTheme.typography.bodyMedium, color = Muted
             )
             Spacer(Modifier.height(10.dp))
@@ -705,30 +738,61 @@ fun EditPlaceScreen(
                 if (locating) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.size(8.dp))
-                    Text("بحدد موقعك...", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.locating), style = MaterialTheme.typography.labelLarge)
                 } else {
                     Icon(Icons.Filled.LocationOn, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
-                    Text("موقعي الحالي", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.my_location), style = MaterialTheme.typography.labelLarge)
                 }
             }
             Spacer(Modifier.height(16.dp))
 
-            Text("نطاق التنبيه", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.radius_title),
+                    style = MaterialTheme.typography.titleMedium)
+                Text(
+                    formatRadius(radius),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold, color = Teal
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(150f to "المكان 150م", 250f to "الشارع 250م", 500f to "حي كامل 500م")
-                    .forEach { (value, label) ->
-                        FilterChip(
-                            selected = radius == value,
-                            onClick = { radius = value },
-                            label = { Text(label) }
-                        )
-                    }
+                listOf(
+                    150f to R.string.radius_preset_place,
+                    250f to R.string.radius_preset_street,
+                    500f to R.string.radius_preset_area
+                ).forEach { (value, labelRes) ->
+                    FilterChip(
+                        selected = radius == value,
+                        onClick = { radius = value },
+                        label = { Text(stringResource(labelRes)) }
+                    )
+                }
+            }
+            Slider(
+                value = radius,
+                onValueChange = { radius = snapRadius(it) },
+                valueRange = 50f..2000f,
+                colors = SliderDefaults.colors(
+                    thumbColor = Teal, activeTrackColor = Teal
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (radius < 100f) {
+                Text(
+                    stringResource(R.string.radius_small_hint),
+                    style = MaterialTheme.typography.bodyMedium, color = HealthAmberInk
+                )
+                Spacer(Modifier.height(4.dp))
             }
             Spacer(Modifier.height(16.dp))
 
-            Text("ينبهني إمتى؟", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.trigger_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TriggerType.entries.forEach { option ->
@@ -745,7 +809,7 @@ fun EditPlaceScreen(
                 OutlinedTextField(
                     value = firstItem,
                     onValueChange = { firstItem = it },
-                    label = { Text("هفتكرك بإيه؟ مثال: أجيب لبن وبيض") },
+                    label = { Text(stringResource(R.string.first_item_label)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(16.dp))
@@ -760,7 +824,7 @@ fun EditPlaceScreen(
             Button(
                 onClick = {
                     if (name.isBlank()) {
-                        error = "اكتب اسم المكان الأول"
+                        error = context.getString(R.string.name_required)
                         return@Button
                     }
                     val place = (existing ?: Place(name = "", latitude = lat, longitude = lng))
@@ -778,7 +842,7 @@ fun EditPlaceScreen(
                 modifier = Modifier.fillMaxWidth().height(60.dp),
                 shape = RoundedCornerShape(50)
             ) {
-                Text("حفظ التذكير", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.save_reminder), style = MaterialTheme.typography.labelLarge)
             }
             Spacer(Modifier.height(40.dp))
         }
@@ -807,23 +871,26 @@ fun PlaceDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
         ) {
-            TopBar(place?.name ?: "المكان", onBack)
+            TopBar(place?.name ?: stringResource(R.string.place_fallback), onBack)
             val current = place
             if (current == null) {
-                Text("المكان ده اتمسح", style = MaterialTheme.typography.bodyLarge, color = Muted)
+                Text(stringResource(R.string.place_deleted), style = MaterialTheme.typography.bodyLarge, color = Muted)
                 return@Column
             }
 
             Text(
-                "${triggerLabel(current.trigger)} • نطاق ${current.radiusMeters.toInt()}م" +
-                    if (current.isActive) "" else " • التنبيه واقف",
+                stringResource(
+                    R.string.detail_subtitle,
+                    triggerLabel(current.trigger),
+                    formatRadius(current.radiusMeters)
+                ) + if (current.isActive) "" else stringResource(R.string.detail_paused_suffix),
                 style = MaterialTheme.typography.bodyLarge, color = Muted
             )
             Spacer(Modifier.height(18.dp))
 
             if (items.isEmpty()) {
                 Text(
-                    "مفيش حاجات هنا لسه. اكتب أول حاجة تحت.",
+                    stringResource(R.string.items_empty),
                     style = MaterialTheme.typography.bodyLarge, color = Muted
                 )
                 Spacer(Modifier.height(14.dp))
@@ -843,7 +910,7 @@ fun PlaceDetailScreen(
                 OutlinedTextField(
                     value = newItem,
                     onValueChange = { newItem = it },
-                    label = { Text("أضف حاجة جديدة") },
+                    label = { Text(stringResource(R.string.add_item_label)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -857,7 +924,7 @@ fun PlaceDetailScreen(
                     shape = RoundedCornerShape(50),
                     modifier = Modifier.height(56.dp)
                 ) {
-                    Text("ضيف", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.add_button), style = MaterialTheme.typography.labelLarge)
                 }
             }
 
@@ -869,7 +936,7 @@ fun PlaceDetailScreen(
             ) {
                 Icon(Icons.Filled.Edit, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
-                Text("تعديل المكان والموقع", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.edit_place_location), style = MaterialTheme.typography.labelLarge)
             }
             Spacer(Modifier.height(12.dp))
             if (!confirmDelete) {
@@ -881,7 +948,7 @@ fun PlaceDetailScreen(
                     Icon(Icons.Filled.Delete, contentDescription = null,
                         tint = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.size(8.dp))
-                    Text("امسح المكان", style = MaterialTheme.typography.labelLarge,
+                    Text(stringResource(R.string.delete_place), style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.error)
                 }
             } else {
@@ -896,7 +963,7 @@ fun PlaceDetailScreen(
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(50)
                 ) {
-                    Text("متأكد؟ امسح المكان وكل حاجاته",
+                    Text(stringResource(R.string.delete_confirm),
                         style = MaterialTheme.typography.labelLarge)
                 }
             }
@@ -930,7 +997,36 @@ private fun ItemRow(item: ReminderItem, onToggle: (Boolean) -> Unit, onDelete: (
             modifier = Modifier.weight(1f)
         )
         IconButton(onClick = onDelete) {
-            Icon(Icons.Filled.Delete, contentDescription = "امسح", tint = Muted)
+            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete_item_cd), tint = Muted)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- language
+
+@Composable
+private fun LanguageSwitcher() {
+    val context = LocalContext.current
+    val current = LocaleManager.currentLanguage(context)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            stringResource(R.string.language_label),
+            style = MaterialTheme.typography.bodyMedium, color = Muted
+        )
+        listOf("ar" to "العربية", "en" to "English").forEach { (code, label) ->
+            FilterChip(
+                selected = current == code,
+                onClick = {
+                    if (current != code) {
+                        LocaleManager.setLanguage(context, code)
+                        (context as? android.app.Activity)?.recreate()
+                    }
+                },
+                label = { Text(label) }
+            )
         }
     }
 }

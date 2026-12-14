@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.ahmed.georemind.LocaleManager
 import com.ahmed.georemind.MainActivity
 import com.ahmed.georemind.R
 import com.ahmed.georemind.data.Place
@@ -27,16 +28,15 @@ object Notifier {
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val localized = LocaleManager.wrap(context)
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL_ID,
-                    "تنبيهات الأماكن",
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply { description = "تذكير عند الوصول لمكان أو مغادرته" }
-            )
-        }
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            localized.getString(R.string.channel_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply { description = localized.getString(R.string.channel_desc) }
+        // createNotificationChannel also updates name/description of an existing channel.
+        manager.createNotificationChannel(channel)
     }
 
     private fun actionIntent(
@@ -69,10 +69,18 @@ object Notifier {
             ) != PackageManager.PERMISSION_GRANTED
         ) return
 
+        val localized = LocaleManager.wrap(context)
         val arrived = transition != 2
-        val title = if (arrived) "وصلت ${place.name}" else "خرجت من ${place.name}"
-        val itemsText = pending.joinToString("، ") { it.text }
-        val body = if (pending.isEmpty()) "عندك تذكير هنا" else "فاكر: $itemsText"
+        val title = localized.getString(
+            if (arrived) R.string.notif_arrived else R.string.notif_left, place.name
+        )
+        val separator = if (LocaleManager.currentLanguage(context) == "ar") "، " else ", "
+        val itemsText = pending.joinToString(separator) { it.text }
+        val body = if (pending.isEmpty()) {
+            localized.getString(R.string.notif_body_empty)
+        } else {
+            localized.getString(R.string.notif_body_items, itemsText)
+        }
 
         val openIntent = PendingIntent.getActivity(
             context, NotifyLogic.notificationId(place.id),
@@ -93,9 +101,9 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(openIntent)
-            .addAction(0, "تم", actionIntent(context, ACTION_DONE, place.id, transition, base + 1))
-            .addAction(0, "بعد ساعة", actionIntent(context, ACTION_SNOOZE, place.id, transition, base + 2))
-            .addAction(0, "المرة الجاية", actionIntent(context, ACTION_NEXT_TIME, place.id, transition, base + 3))
+            .addAction(0, localized.getString(R.string.action_done), actionIntent(context, ACTION_DONE, place.id, transition, base + 1))
+            .addAction(0, localized.getString(R.string.action_snooze), actionIntent(context, ACTION_SNOOZE, place.id, transition, base + 2))
+            .addAction(0, localized.getString(R.string.action_next), actionIntent(context, ACTION_NEXT_TIME, place.id, transition, base + 3))
             .build()
 
         NotificationManagerCompat.from(context)
