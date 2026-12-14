@@ -43,7 +43,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -54,6 +57,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +79,9 @@ import com.ahmed.georemind.data.PlaceWithCounts
 import com.ahmed.georemind.data.ReminderItem
 import com.ahmed.georemind.data.TriggerType
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import kotlinx.coroutines.launch
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -469,6 +476,14 @@ fun PlaceMap(
             controller.setCenter(GeoPoint(latitude, longitude))
         }
     }
+    // When the pin moves programmatically (e.g. "my location"), follow it.
+    LaunchedEffect(latitude, longitude) {
+        val target = GeoPoint(latitude, longitude)
+        val current = mapView.mapCenter
+        val moved = Math.abs(current.latitude - latitude) > 0.0005 ||
+            Math.abs(current.longitude - longitude) > 0.0005
+        if (moved) mapView.controller.animateTo(target)
+    }
     DisposableEffect(mapView) {
         mapView.onResume()
         onDispose { mapView.onPause() }
@@ -534,15 +549,78 @@ fun EditPlaceScreen(
     var icon by remember { mutableStateOf(existing?.icon ?: PlaceIcon.SHOP) }
     var firstItem by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var locating by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun showMessage(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    fun fetchMyLocation() {
+        locating = true
+        val client = LocationServices.getFusedLocationProviderClient(context)
+        val cancellation = CancellationTokenSource()
+        try {
+            client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cancellation.token)
+                .addOnSuccessListener { location ->
+                    if (location != null) {
+                        locating = false
+                        lat = location.latitude
+                        lng = location.longitude
+                    } else {
+                        // No fresh fix: fall back to last known location.
+                        try {
+                            client.lastLocation
+                                .addOnSuccessListener { last ->
+                                    locating = false
+                                    if (last != null) {
+                                        lat = last.latitude
+                                        lng = last.longitude
+                                    } else {
+                                        showMessage("مش قادر أحدد موقعك دلوقتي. اتأكد إن الـ GPS شغال وحاول تاني، أو دوس على الخريطة.")
+                                    }
+                                }
+                                .addOnFailureListener {
+                                    locating = false
+                                    showMessage("مش قادر أحدد موقعك دلوقتي. اتأكد إن الـ GPS شغال وحاول تاني، أو دوس على الخريطة.")
+                                }
+                        } catch (_: SecurityException) {
+                            locating = false
+                            showMessage("صلاحية الموقع مش مفعّلة. فعّلها من إعدادات التطبيق.")
+                        }
+                    }
+                }
+                .addOnFailureListener {
+                    locating = false
+                    showMessage("مش قادر أحدد موقعك دلوقتي. اتأكد إن الـ GPS شغال وحاول تاني، أو دوس على الخريطة.")
+                }
+        } catch (_: SecurityException) {
+            locating = false
+            showMessage("صلاحية الموقع مش مفعّلة. فعّلها من إعدادات التطبيق.")
+        }
+    }
 
     val fineLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { }
+    ) { result ->
+        if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        ) {
+            fetchMyLocation()
+        } else {
+            showMessage("من غير صلاحية الموقع مش هقدر أجيب موقعك الحالي. دوس على الخريطة لتحديد المكان يدويًا.")
+        }
+    }
 
     fun goToMyLocation() {
+        if (locating) return
         val granted = androidx.core.content.ContextCompat.checkSelfPermission(
             context, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (!granted) {
             fineLauncher.launch(
                 arrayOf(
@@ -552,21 +630,23 @@ fun EditPlaceScreen(
             )
             return
         }
-        try {
-            LocationServices.getFusedLocationProviderClient(context)
-                .lastLocation
-                .addOnSuccessListener { location ->
-                    if (location != null) {
-                        lat = location.latitude
-                        lng = location.longitude
-                    }
-                }
-        } catch (_: SecurityException) {
-            // Permission revoked between check and call; user can tap the map instead.
+        fetchMyLocation()
+    }
+
+    // New place + permission already granted: start centered on the user.
+    LaunchedEffect(Unit) {
+        if (existing == null) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (granted) fetchMyLocation()
         }
     }
 
-    Scaffold(containerColor = WarmBg) { padding ->
+    Scaffold(
+        containerColor = WarmBg,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -618,12 +698,19 @@ fun EditPlaceScreen(
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = { goToMyLocation() },
+                enabled = !locating,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(50)
             ) {
-                Icon(Icons.Filled.LocationOn, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text("موقعي الحالي", style = MaterialTheme.typography.labelLarge)
+                if (locating) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.size(8.dp))
+                    Text("بحدد موقعك...", style = MaterialTheme.typography.labelLarge)
+                } else {
+                    Icon(Icons.Filled.LocationOn, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("موقعي الحالي", style = MaterialTheme.typography.labelLarge)
+                }
             }
             Spacer(Modifier.height(16.dp))
 

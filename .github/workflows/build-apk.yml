@@ -82,13 +82,13 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      - name: Publish release v1.0.0
+      - name: Publish release v1.0.1
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: فكرني هنا v1.0.0 — تذكير حسب المكان
+          tag_name: v1.0.1
+          name: فكرني هنا v1.0.1 — تذكير حسب المكان
           body: |
-            فكرني هنا v1.0.0 — أول نسخة:
+            فكرني هنا v1.0.1 — أول نسخة:
 
             - ثبّت مكان على الخريطة (سوبر ماركت، صيدلية، البيت) واكتب اللي عاوز تفتكره، والموبايل ينبهك لما توصل أو لما تغادر.
             - المكان الواحد بيتلزق عليه حاجات كتير، ونطاقات جاهزة 150 / 250 / 500 متر.
