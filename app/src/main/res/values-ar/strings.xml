@@ -75,4 +75,24 @@
     <string name="action_snooze">بعد ساعة</string>
     <string name="action_next">المرة الجاية</string>
     <string name="language_label">اللغة</string>
+    <string name="home_subtitle">تذكيرات ذكية حسب موقعك</string>
+    <string name="active_reminders">تذكيرات نشطة: %1$s</string>
+    <string name="add_reminder_fab">أضف تذكير</string>
+    <string name="tab_reminders">التذكيرات</string>
+    <string name="tab_places">أماكني</string>
+    <string name="tab_map">الخريطة</string>
+    <string name="tab_settings">الإعدادات</string>
+    <string name="my_places_title">أماكني المفضلة</string>
+    <string name="place_active">نشط</string>
+    <string name="place_inactive">واقف</string>
+    <string name="map_search_hint">دوّر في أماكنك المحفوظة…</string>
+    <string name="map_no_results">مفيش مكان محفوظ مطابق</string>
+    <string name="recurring_title">تنبيه متكرر دائماً</string>
+    <string name="recurring_desc">شغال: يفضل نشط بعد التنبيه. مقفول: ينبه مرة واحدة وبعدين يقف.</string>
+    <string name="save_place_reminder">حفظ التذكير بالمكان</string>
+    <string name="radius_badge">نطاق التنبيه: %1$s</string>
+    <string name="status_on">مفعّل</string>
+    <string name="status_off">غير مفعّل</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="pending_chip">%1$s في الانتظار</string>
 </resources>

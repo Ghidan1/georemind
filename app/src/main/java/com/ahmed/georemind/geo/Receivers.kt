@@ -68,6 +68,11 @@ class GeofenceReceiver : BroadcastReceiver() {
                     } else {
                         db.placeDao().setLastNotified(place.id, now)
                     }
+                    if (!place.recurring) {
+                        // One-shot: pause after firing (snooze still re-notifies).
+                        db.placeDao().setActive(place.id, false)
+                        GeofenceManager.unregister(appContext, place.id)
+                    }
                 }
             } finally {
                 pending.finish()

@@ -13,6 +13,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -32,6 +34,8 @@ data class Place(
     val triggerType: String = TriggerType.ENTER.name,
     val isActive: Boolean = true,
     val iconType: String = PlaceIcon.SHOP.name,
+    /** True: stays active after firing. False: one-shot, deactivates after trigger. */
+    val recurring: Boolean = true,
     /** Epoch millis of the last notification shown for this place (cooldown). */
     val lastNotifiedAt: Long = 0L,
     /** Epoch millis of the last ENTER notification (passing-by filter). */
@@ -127,12 +131,20 @@ interface ReminderItemDao {
     suspend fun markAllDone(placeId: Long)
 }
 
-@Database(entities = [Place::class, ReminderItem::class], version = 1, exportSchema = false)
+@Database(entities = [Place::class, ReminderItem::class], version = 2, exportSchema = false)
 abstract class GeoDatabase : RoomDatabase() {
     abstract fun placeDao(): PlaceDao
     abstract fun itemDao(): ReminderItemDao
 
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE places ADD COLUMN recurring INTEGER NOT NULL DEFAULT 1"
+                )
+            }
+        }
+
         @Volatile private var instance: GeoDatabase? = null
 
         fun get(context: Context): GeoDatabase =
@@ -141,7 +153,7 @@ abstract class GeoDatabase : RoomDatabase() {
                     context.applicationContext,
                     GeoDatabase::class.java,
                     "georemind.db"
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
     }
 }

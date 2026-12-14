@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
@@ -36,7 +40,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -187,7 +191,8 @@ fun HomeScreen(
     viewModel: GeoViewModel,
     onAddPlace: () -> Unit,
     onOpenPlace: (Long) -> Unit,
-    onOpenSetup: () -> Unit
+    onOpenSetup: () -> Unit,
+    onOpenPlaces: () -> Unit = {}
 ) {
     val places by viewModel.places.collectAsState()
     val permissions = rememberPermissionState()
@@ -195,13 +200,23 @@ fun HomeScreen(
     Scaffold(
         containerColor = WarmBg,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAddPlace,
-                containerColor = Teal,
-                contentColor = Color.White
+            Row(
+                modifier = Modifier
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.horizontalGradient(listOf(FabGradStart, Teal))
+                    )
+                    .clickable { onAddPlace() }
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Text(stringResource(R.string.new_place), style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White)
+                Spacer(Modifier.size(6.dp))
+                Text(
+                    stringResource(R.string.add_reminder_fab),
+                    style = MaterialTheme.typography.labelLarge, color = Color.White
+                )
             }
         }
     ) { padding ->
@@ -212,9 +227,49 @@ fun HomeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
         ) {
-            TopBar(stringResource(R.string.home_title))
-            LanguageSwitcher()
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.home_title),
+                style = MaterialTheme.typography.headlineMedium
+            )
+            Text(
+                stringResource(R.string.home_subtitle),
+                style = MaterialTheme.typography.bodyLarge, color = Muted
+            )
+            Spacer(Modifier.height(16.dp))
+
+            // Summary card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(CardWhite)
+                    .border(1.dp, LineColor, RoundedCornerShape(16.dp))
+                    .clickable { onOpenPlaces() }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(44.dp).clip(CircleShape).background(IceTeal),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Notifications, contentDescription = null, tint = Teal)
+                }
+                Spacer(Modifier.size(12.dp))
+                Text(
+                    stringResource(
+                        R.string.active_reminders,
+                        places.count { it.place.isActive }.toString()
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null, tint = Muted
+                )
+            }
+            Spacer(Modifier.height(14.dp))
 
             // Health pill
             val healthy = permissions.allGood
@@ -285,50 +340,75 @@ private fun PlaceCard(entry: PlaceWithCounts, onClick: () -> Unit, onToggle: (Bo
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(CardWhite)
-            .border(1.dp, LineColor, RoundedCornerShape(24.dp))
+            .border(1.dp, LineColor, RoundedCornerShape(16.dp))
             .clickable { onClick() }
             .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(56.dp).clip(CircleShape).background(Teal),
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(IceTeal),
             contentAlignment = Alignment.Center
         ) {
-            Icon(placeIcon(place.icon), contentDescription = null, tint = Color.White)
+            Icon(placeIcon(place.icon), contentDescription = null, tint = Teal)
         }
         Spacer(Modifier.size(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(place.name, style = MaterialTheme.typography.titleMedium)
-            val subtitle = when {
-                entry.pendingCount == 0 -> stringResource(R.string.pending_none)
-                entry.pendingCount == 1 -> entry.firstPendingText
-                    ?: stringResource(R.string.pending_one_fallback)
-                else -> stringResource(
-                    R.string.pending_many,
-                    entry.pendingCount.toString(),
-                    triggerLabel(place.trigger)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Place, contentDescription = null,
+                    tint = Teal, modifier = Modifier.size(16.dp)
                 )
+                Spacer(Modifier.size(4.dp))
+                Text(place.name, style = MaterialTheme.typography.titleMedium)
             }
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Muted)
-            Spacer(Modifier.height(6.dp))
-            Box(
-                Modifier.clip(RoundedCornerShape(50)).background(HealthAmberBg)
-                    .padding(horizontal = 12.dp, vertical = 3.dp)
-            ) {
-                Text(
-                    formatRadius(place.radiusMeters),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = HealthAmberInk
-                )
+            Text(
+                "${triggerLabel(place.trigger)} • ${formatRadius(place.radiusMeters)}" +
+                    (entry.firstPendingText?.let { " • $it" } ?: ""),
+                style = MaterialTheme.typography.bodyMedium, color = Muted
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val (chipBg, chipInk) = when (place.icon) {
+                    PlaceIcon.SHOP -> ChipCreamBg to ChipCreamInk
+                    PlaceIcon.PHARMACY -> ChipMintBg to ChipMintInk
+                    else -> ChipGrayBg to ChipGrayInk
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(8.dp)).background(chipBg)
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        placeIconLabel(place.icon),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold, color = chipInk
+                    )
+                }
+                if (entry.pendingCount > 0) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(8.dp)).background(IceTeal)
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            stringResource(
+                                R.string.pending_chip, entry.pendingCount.toString()
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold, color = Teal
+                        )
+                    }
+                }
             }
         }
         Switch(
             checked = place.isActive,
             onCheckedChange = onToggle,
-            colors = SwitchDefaults.colors(checkedTrackColor = Teal)
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = Teal, checkedThumbColor = Color.White,
+                uncheckedTrackColor = SwitchOffTrack, uncheckedThumbColor = Color.White,
+                uncheckedBorderColor = SwitchOffTrack
+            )
         )
     }
 }
@@ -531,8 +611,8 @@ fun PlaceMap(
             val center = GeoPoint(latitude, longitude)
             val circle = Polygon(map).apply {
                 points = Polygon.pointsAsCircle(center, radiusMeters.toDouble())
-                fillPaint.color = android.graphics.Color.argb(46, 15, 118, 110)
-                outlinePaint.color = android.graphics.Color.rgb(15, 118, 110)
+                fillPaint.color = android.graphics.Color.argb(51, 29, 99, 124)
+                outlinePaint.color = android.graphics.Color.rgb(43, 130, 161)
                 outlinePaint.strokeWidth = 4f
             }
             val marker = Marker(map).apply {
@@ -580,6 +660,7 @@ fun EditPlaceScreen(
     var lng by remember { mutableStateOf(existing?.longitude ?: 31.2089) }
     var radius by remember { mutableStateOf(existing?.radiusMeters ?: 250f) }
     var trigger by remember { mutableStateOf(existing?.trigger ?: TriggerType.ENTER) }
+    var recurring by remember { mutableStateOf(existing?.recurring ?: true) }
     var icon by remember { mutableStateOf(existing?.icon ?: PlaceIcon.SHOP) }
     var firstItem by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -688,7 +769,31 @@ fun EditPlaceScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
         ) {
-            TopBar(stringResource(if (existing == null) R.string.new_place else R.string.edit_place), onBack)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.horizontalGradient(listOf(HeaderGradStart, HeaderGradEnd))
+                    )
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = Color.White
+                    )
+                }
+                Text(
+                    stringResource(
+                        if (existing == null) R.string.new_place else R.string.edit_place
+                    ),
+                    style = MaterialTheme.typography.titleLarge, color = Color.White
+                )
+            }
+            Spacer(Modifier.height(14.dp))
 
             OutlinedTextField(
                 value = name,
@@ -722,6 +827,18 @@ fun EditPlaceScreen(
                     onPick = { newLat, newLng -> lat = newLat; lng = newLng },
                     modifier = Modifier.fillMaxSize()
                 )
+                Box(
+                    Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+                        .clip(RoundedCornerShape(50)).background(CardWhite)
+                        .border(1.dp, LineColor, RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.radius_badge, formatRadius(radius)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold, color = Teal
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -779,7 +896,8 @@ fun EditPlaceScreen(
                 onValueChange = { radius = snapRadius(it) },
                 valueRange = 50f..2000f,
                 colors = SliderDefaults.colors(
-                    thumbColor = Teal, activeTrackColor = Teal
+                    thumbColor = Teal, activeTrackColor = Teal,
+                    inactiveTrackColor = SliderInactive
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -796,12 +914,66 @@ fun EditPlaceScreen(
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TriggerType.entries.forEach { option ->
-                    FilterChip(
-                        selected = trigger == option,
-                        onClick = { trigger = option },
-                        label = { Text(triggerLabel(option)) }
+                    val selected = trigger == option
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) IceTeal else CardWhite)
+                            .border(
+                                if (selected) 2.dp else 1.dp,
+                                if (selected) Teal else SliderInactive,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable { trigger = option }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        if (selected) {
+                            Icon(
+                                Icons.Filled.Check, contentDescription = null,
+                                tint = Teal, modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.size(4.dp))
+                        }
+                        Text(
+                            triggerLabel(option),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) Teal else Muted
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            // Recurring toggle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.recurring_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        stringResource(R.string.recurring_desc),
+                        style = MaterialTheme.typography.bodyMedium, color = Muted
                     )
                 }
+                Switch(
+                    checked = recurring,
+                    onCheckedChange = { recurring = it },
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = Teal, checkedThumbColor = Color.White,
+                        uncheckedTrackColor = SwitchOffTrack,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedBorderColor = SwitchOffTrack
+                    )
+                )
             }
             Spacer(Modifier.height(16.dp))
 
@@ -821,11 +993,18 @@ fun EditPlaceScreen(
                 Spacer(Modifier.height(10.dp))
             }
 
-            Button(
-                onClick = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.horizontalGradient(listOf(FabGradStart, Teal))
+                    )
+                    .clickable {
                     if (name.isBlank()) {
                         error = context.getString(R.string.name_required)
-                        return@Button
+                        return@clickable
                     }
                     val place = (existing ?: Place(name = "", latitude = lat, longitude = lng))
                         .copy(
@@ -834,15 +1013,17 @@ fun EditPlaceScreen(
                             longitude = lng,
                             radiusMeters = radius,
                             triggerType = trigger.name,
-                            iconType = icon.name
+                            iconType = icon.name,
+                            recurring = recurring
                         )
                     viewModel.savePlace(place, firstItem.ifBlank { null }, onSaved)
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Amber),
-                modifier = Modifier.fillMaxWidth().height(60.dp),
-                shape = RoundedCornerShape(50)
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Text(stringResource(R.string.save_reminder), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.save_place_reminder),
+                    style = MaterialTheme.typography.labelLarge, color = Color.White
+                )
             }
             Spacer(Modifier.height(40.dp))
         }
@@ -1029,4 +1210,427 @@ private fun LanguageSwitcher() {
             )
         }
     }
+}
+
+// ---------------------------------------------------------------- my places
+
+@Composable
+fun MyPlacesScreen(
+    viewModel: GeoViewModel,
+    onOpenPlace: (Long) -> Unit,
+    onAddPlace: () -> Unit
+) {
+    val places by viewModel.places.collectAsState()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(R.string.my_places_title),
+            style = MaterialTheme.typography.headlineMedium
+        )
+        Spacer(Modifier.height(16.dp))
+        if (places.isEmpty()) {
+            Text(
+                stringResource(R.string.empty_body),
+                style = MaterialTheme.typography.bodyLarge, color = Muted
+            )
+        }
+        places.forEach { entry ->
+            val place = entry.place
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(CardWhite)
+                    .border(1.dp, LineColor, RoundedCornerShape(16.dp))
+                    .clickable { onOpenPlace(place.id) }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(48.dp)
+                        .clip(RoundedCornerShape(14.dp)).background(IceTeal),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(placeIcon(place.icon), contentDescription = null, tint = Teal)
+                }
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(place.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(
+                            if (place.isActive) R.string.place_active
+                            else R.string.place_inactive
+                        ) + " • " + formatRadius(place.radiusMeters),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (place.isActive) Teal else Muted
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null, tint = Muted
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onAddPlace,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Spacer(Modifier.size(6.dp))
+            Text(
+                stringResource(R.string.add_reminder_fab),
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ---------------------------------------------------------------- map overview
+
+@Composable
+fun MapOverviewScreen(viewModel: GeoViewModel) {
+    val context = LocalContext.current
+    val places by viewModel.places.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var focus by remember { mutableStateOf<GeoPoint?>(null) }
+    var locating by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val mapView = remember {
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(13.0)
+            controller.setCenter(GeoPoint(30.0131, 31.2089))
+        }
+    }
+    DisposableEffect(mapView) {
+        mapView.onResume()
+        onDispose { mapView.onPause() }
+    }
+    LaunchedEffect(focus) {
+        focus?.let {
+            mapView.controller.setZoom(16.0)
+            mapView.controller.animateTo(it)
+        }
+    }
+
+    fun goToMyLocation() {
+        if (locating) return
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.loc_permission_off)
+                )
+            }
+            return
+        }
+        locating = true
+        try {
+            LocationServices.getFusedLocationProviderClient(context)
+                .getCurrentLocation(
+                    Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token
+                )
+                .addOnSuccessListener { location ->
+                    locating = false
+                    if (location != null) {
+                        focus = GeoPoint(location.latitude, location.longitude)
+                    } else {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                context.getString(R.string.loc_error)
+                            )
+                        }
+                    }
+                }
+                .addOnFailureListener {
+                    locating = false
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.loc_error)
+                        )
+                    }
+                }
+        } catch (_: SecurityException) {
+            locating = false
+        }
+    }
+
+    Scaffold(
+        containerColor = WarmBg,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            AndroidView(
+                factory = { mapView },
+                modifier = Modifier.fillMaxSize(),
+                update = { map ->
+                    map.overlays.clear()
+                    places.filter { it.place.isActive }.forEach { entry ->
+                        val place = entry.place
+                        val center = GeoPoint(place.latitude, place.longitude)
+                        map.overlays.add(Polygon(map).apply {
+                            points = Polygon.pointsAsCircle(
+                                center, place.radiusMeters.toDouble()
+                            )
+                            fillPaint.color =
+                                android.graphics.Color.argb(51, 29, 99, 124)
+                            outlinePaint.color =
+                                android.graphics.Color.rgb(43, 130, 161)
+                            outlinePaint.strokeWidth = 4f
+                        })
+                        map.overlays.add(Marker(map).apply {
+                            position = center
+                            title = place.name
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        })
+                    }
+                    map.invalidate()
+                }
+            )
+
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(R.string.map_search_hint)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp)).background(CardWhite)
+                )
+                if (query.isNotBlank()) {
+                    val matches = places.filter {
+                        it.place.name.contains(query.trim(), ignoreCase = true)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(CardWhite)
+                            .border(1.dp, LineColor, RoundedCornerShape(14.dp))
+                    ) {
+                        if (matches.isEmpty()) {
+                            Text(
+                                stringResource(R.string.map_no_results),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Muted,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                        matches.forEach { entry ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clickable {
+                                        focus = GeoPoint(
+                                            entry.place.latitude, entry.place.longitude
+                                        )
+                                        query = ""
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Filled.Place, contentDescription = null,
+                                    tint = Teal
+                                )
+                                Spacer(Modifier.size(10.dp))
+                                Text(
+                                    entry.place.name,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(CardWhite)
+                    .border(1.dp, LineColor, CircleShape)
+                    .clickable { goToMyLocation() },
+                contentAlignment = Alignment.Center
+            ) {
+                if (locating) {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        Icons.Filled.LocationOn,
+                        contentDescription = stringResource(R.string.my_location),
+                        tint = Teal
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- settings
+
+@Composable
+fun SettingsScreen() {
+    val context = LocalContext.current
+    var refresh by remember { mutableStateOf(0) }
+    val permissions = rememberPermissionState()
+    LaunchedEffect(refresh) { /* state re-reads on resume */ }
+
+    val fineLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { refresh++ }
+    val notifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { refresh++ }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(R.string.settings_title),
+            style = MaterialTheme.typography.headlineMedium
+        )
+        Spacer(Modifier.height(16.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(CardWhite)
+                .border(1.dp, LineColor, RoundedCornerShape(16.dp))
+                .padding(16.dp)
+        ) {
+            LanguageSwitcher()
+        }
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            stringResource(R.string.setup_title),
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(R.string.setup_intro),
+            style = MaterialTheme.typography.bodyMedium, color = Muted
+        )
+        Spacer(Modifier.height(14.dp))
+
+        if (permissions.approximateOnly) {
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(HealthAmberBg).padding(16.dp)
+            ) {
+                Text(
+                    stringResource(R.string.approx_warning),
+                    style = MaterialTheme.typography.bodyLarge, color = HealthAmberInk
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+
+        PermissionRow(
+            title = stringResource(R.string.step1_title),
+            body = stringResource(R.string.step1_body),
+            done = permissions.fineLocation
+        ) {
+            fineLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+        PermissionRow(
+            title = stringResource(R.string.step2_title),
+            body = stringResource(R.string.step2_body),
+            done = permissions.backgroundLocation
+        ) { openAppSettings(context) }
+        PermissionRow(
+            title = stringResource(R.string.step3_title),
+            body = stringResource(R.string.step3_body),
+            done = permissions.notifications
+        ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        PermissionRow(
+            title = stringResource(R.string.step4_title),
+            body = stringResource(
+                R.string.step4_body, stringResource(R.string.app_name)
+            ),
+            done = permissions.batteryExempt
+        ) { requestBatteryExemption(context) }
+
+        if (permissions.allGood) {
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(IceTeal).padding(16.dp)
+            ) {
+                Text(
+                    stringResource(R.string.setup_done),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold, color = Teal
+                )
+            }
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    title: String,
+    body: String,
+    done: Boolean,
+    onFix: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(CardWhite)
+            .border(1.dp, LineColor, RoundedCornerShape(16.dp))
+            .clickable(enabled = !done) { onFix() }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
+        Spacer(Modifier.size(10.dp))
+        Box(
+            Modifier.clip(RoundedCornerShape(50))
+                .background(if (done) IceTeal else HealthAmberBg)
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            Text(
+                stringResource(if (done) R.string.status_on else R.string.status_off),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (done) Teal else HealthAmberInk
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
 }

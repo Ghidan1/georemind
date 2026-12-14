@@ -20,7 +20,6 @@ class SnoozeWorker(
         )
         val db = GeoDatabase.get(applicationContext)
         val place = db.placeDao().placeById(placeId) ?: return Result.success()
-        if (!place.isActive) return Result.success()
         val items = db.itemDao().pendingItems(placeId)
         if (items.isEmpty()) return Result.success()
         Notifier.show(applicationContext, place, items, transition)

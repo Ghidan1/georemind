@@ -75,4 +75,24 @@
     <string name="action_snooze">In an hour</string>
     <string name="action_next">Next time</string>
     <string name="language_label">Language</string>
+    <string name="home_subtitle">Smart reminders based on your location</string>
+    <string name="active_reminders">Active reminders: %1$s</string>
+    <string name="add_reminder_fab">Add a reminder</string>
+    <string name="tab_reminders">Reminders</string>
+    <string name="tab_places">My Places</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_settings">Settings</string>
+    <string name="my_places_title">My favorite places</string>
+    <string name="place_active">Active</string>
+    <string name="place_inactive">Paused</string>
+    <string name="map_search_hint">Search your saved places…</string>
+    <string name="map_no_results">No saved place matches</string>
+    <string name="recurring_title">Always recurring alert</string>
+    <string name="recurring_desc">On: stays active after alerting. Off: alerts once, then pauses.</string>
+    <string name="save_place_reminder">Save place reminder</string>
+    <string name="radius_badge">Alert radius: %1$s</string>
+    <string name="status_on">Enabled</string>
+    <string name="status_off">Not enabled</string>
+    <string name="settings_title">Settings</string>
+    <string name="pending_chip">%1$s waiting</string>
 </resources>
