@@ -31,7 +31,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -87,7 +87,7 @@ fun placeIcon(icon: PlaceIcon): ImageVector = when (icon) {
     PlaceIcon.SHOP -> Icons.Filled.ShoppingCart
     PlaceIcon.PHARMACY -> Icons.Filled.Add
     PlaceIcon.HOME -> Icons.Filled.Home
-    PlaceIcon.WORK -> Icons.Filled.Work
+    PlaceIcon.WORK -> Icons.Filled.Star
     PlaceIcon.OTHER -> Icons.Filled.Place
 }
 
