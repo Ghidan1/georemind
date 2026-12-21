@@ -91,11 +91,14 @@ jobs:
           "$BT/zipalign" -c -v 4 "$APK" | tail -5
           sha256sum "$APK"
 
+      - name: Name APK after the app
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/GeoRemind.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: georemind-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/GeoRemind.apk
           if-no-files-found: error
 
       - name: Publish release v1.1.0
@@ -114,5 +117,5 @@ jobs:
             - محلي 100%، عربي RTL، من غير حساب. الخريطة OpenStreetMap وأول تحميل ليها محتاج إنترنت.
             - مهم: افتح شاشة «تظبيط الصلاحيات» من الشريط اللي فوق وكمل الأربع خطوات، خصوصًا الموقع طوال الوقت والتشغيل التلقائي على أوبو.
           files: |
-            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/GeoRemind.apk
           fail_on_unmatched_files: true
